@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: 'user-service'
+    static_configs:
+      - targets: ['user_service:8000']
+  - job_name: 'inventory-service'
+    static_configs:
+      - targets: ['inventory_service:8000']
+  - job_name: 'payment-service'
+    static_configs:
+      - targets: ['payment_service:8000']
+  - job_name: 'order-service'
+    static_configs:
+      - targets: ['order_service:8000']
