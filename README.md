@@ -7,7 +7,7 @@ An AI-powered SRE/DevOps platform designed to automatically detect, investigate,
 This project uses a monorepo approach with the following logical domains:
 
 - `/microservices/`: The target containerized microservices (User, Order, Payment, Inventory).
-- `/platform/`: The core Event Pipeline, Incident Engine, AI RCA, and Remediation Engine.
+- `/sre_platform/`: The core Event Pipeline, Incident Engine, AI RCA, and Remediation Engine.
 - `/infrastructure/`: Docker Compose configurations, Kubernetes manifests, and observability setup (Prometheus, Loki, OpenTelemetry).
 - `/frontend/`: React + TypeScript Control Center dashboard.
 - `/shared/`: Shared libraries, schemas, and configurations.

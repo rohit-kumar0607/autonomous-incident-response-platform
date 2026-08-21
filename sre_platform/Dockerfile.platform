@@ -1,0 +1,14 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install SRE platform dependencies
+COPY sre_platform/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy the SRE platform source code and shared library
+COPY sre_platform /app/sre_platform
+COPY shared /app/shared
+
+# Ensure /app is in PYTHONPATH so Python can find both `sre_platform` and `shared` modules
+ENV PYTHONPATH=/app
