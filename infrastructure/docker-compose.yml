@@ -148,8 +148,8 @@ services:
     environment:
       - DATABASE_URL=postgresql://sre_user:sre_password@postgres:5432/sre_platform
       - REDIS_URL=redis://redis:6379/0
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - LLM_MODEL=${LLM_MODEL:-gemini-3.6-flash}
     depends_on:
       - postgres
       - redis
@@ -165,8 +165,8 @@ services:
       - KAFKA_BOOTSTRAP_SERVERS=redpanda:29092
       - PROMETHEUS_URL=http://prometheus:9090
       - LOKI_URL=http://loki:3100
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - LLM_MODEL=${LLM_MODEL:-gpt-4o-mini}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - LLM_MODEL=${LLM_MODEL:-gemini-3.6-flash}
     depends_on:
       - postgres
       - redis

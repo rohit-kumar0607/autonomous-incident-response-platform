@@ -1,12 +1,12 @@
 """
 llm_client.py
 
-Handles all communication with the LLM API (OpenAI).
-This module is intentionally isolated — if we ever want to swap OpenAI
-for Gemini or another provider, we only change this one file.
+Handles all communication with the LLM API (Gemini).
+This module is intentionally isolated — if we ever want to swap Gemini
+for another provider, we only change this one file.
 
 Responsibilities:
-  - Initialize the OpenAI client with the API key from environment.
+  - Initialize the Gemini client with the API key from environment.
   - Send the prompt to the LLM.
   - Parse and return the JSON response.
   - Handle API errors, timeouts, and malformed responses gracefully.
@@ -15,7 +15,9 @@ Responsibilities:
 import os
 import json
 import logging
-from openai import OpenAI, APIError, APITimeoutError, RateLimitError
+from google import genai
+from google.genai import types
+from google.genai.errors import APIError
 from pydantic import BaseModel, Field, ValidationError
 
 logger = logging.getLogger("incident_engine.llm_client")
@@ -49,12 +51,12 @@ class RCAResult(BaseModel):
 
 # Read the API key from environment variable.
 # NEVER hardcode API keys in source code.
-# In docker-compose, we will pass it as:  OPENAI_API_KEY=sk-...
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4o-mini")  # Cost-effective and capable
+# In docker-compose, we will pass it as:  GEMINI_API_KEY=AIza...
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.5-flash")  # Cost-effective and capable
 
 # Create a single shared client instance
-_client = OpenAI(api_key=OPENAI_API_KEY) if OPENAI_API_KEY else None
+_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
 
 def call_llm(prompt: str) -> RCAResult | None:
@@ -63,7 +65,7 @@ def call_llm(prompt: str) -> RCAResult | None:
 
     Flow:
       1. Check API key is configured.
-      2. Call OpenAI Chat Completions API.
+      2. Call Gemini Generate Content API.
       3. Extract the text content from the response.
       4. Parse the text as JSON.
       5. Validate JSON fields using Pydantic RCAResult model.
@@ -81,7 +83,7 @@ def call_llm(prompt: str) -> RCAResult | None:
     """
     if not _client:
         logger.error(
-            "[LLM] OPENAI_API_KEY is not set. Skipping AI analysis. "
+            "[LLM] GEMINI_API_KEY is not set. Skipping AI analysis. "
             "Set it in your .env file or docker-compose environment."
         )
         return None
@@ -89,29 +91,27 @@ def call_llm(prompt: str) -> RCAResult | None:
     try:
         logger.info(f"[LLM] Sending prompt to {LLM_MODEL}...")
 
-        response = _client.chat.completions.create(
+        response = _client.models.generate_content(
             model=LLM_MODEL,
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are an expert SRE engineer. "
-                        "Always respond with valid JSON only. "
-                        "Never include markdown, code fences, or extra text."
-                    ),
-                },
-                {"role": "user", "content": prompt},
-            ],
-            # response_format forces the model to return valid JSON.
-            # This is an OpenAI feature that prevents markdown-wrapped responses.
-            response_format={"type": "json_object"},
-            temperature=0.2,   # Low temperature = more deterministic, factual answers
-            max_tokens=500,    # RCA should be concise, not a novel
-            timeout=30,        # Fail fast if API is slow
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=(
+                    "You are an expert SRE engineer. "
+                    "Always respond with valid JSON only. "
+                    "Never include markdown, code fences, or extra text."
+                ),
+                response_mime_type="application/json",
+                temperature=0.2,   # Low temperature = more deterministic, factual answers
+                max_output_tokens=500,    # RCA should be concise, not a novel
+            )
         )
 
         # Extract the text from the API response
-        raw_content = response.choices[0].message.content
+        if not response.text:
+             logger.error("[LLM] Received empty text from Gemini.")
+             return None
+        
+        raw_content = response.text
         logger.info(f"[LLM] Raw response received: {raw_content}")
 
         # Parse the JSON string into a Python dict
@@ -125,14 +125,8 @@ def call_llm(prompt: str) -> RCAResult | None:
         )
         return result
 
-    except APITimeoutError:
-        logger.error("[LLM] OpenAI API request timed out after 30 seconds.")
-        return None
-    except RateLimitError:
-        logger.error("[LLM] OpenAI API rate limit exceeded. Try again later.")
-        return None
     except APIError as e:
-        logger.error(f"[LLM] OpenAI API error: {e}")
+        logger.error(f"[LLM] Gemini API error: {e}")
         return None
     except json.JSONDecodeError as e:
         logger.error(f"[LLM] Failed to parse LLM response as JSON: {e}")

@@ -9,10 +9,11 @@ This simulates what Prometheus AlertManager would do in production.
 """
 
 import json
+import os
 import time
 from confluent_kafka import Producer
 
-KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 ALERT_TOPIC = "platform.alerts"
 
 
@@ -29,10 +30,10 @@ def send_fake_alert():
 
     # This is what a real Prometheus alert would look like
     alert = {
-        "service_name": "payment-service",
+        "service_name": "auth-service",
         "alert_name": "HighErrorRate",
         "severity": "SEV-1",
-        "message": "Payment service error rate exceeded 20% threshold",
+        "message": "Auth service error rate exceeded 20% threshold",
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
 
@@ -41,7 +42,7 @@ def send_fake_alert():
 
     producer.produce(
         ALERT_TOPIC,
-        key="payment-service",
+        key="auth-service",
         value=json.dumps(alert).encode("utf-8"),
         callback=delivery_report,
     )
