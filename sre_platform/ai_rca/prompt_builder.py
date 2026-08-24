@@ -122,7 +122,9 @@ Respond with ONLY a valid JSON object — no markdown, no extra text — in this
   "probable_root_cause": "A concise, specific statement of the most likely root cause",
   "confidence_score": <integer from 0 to 100>,
   "reasoning": "A 2-4 sentence explanation linking the evidence to the root cause",
-  "recommended_action": "A specific, actionable remediation step an SRE can execute immediately"
+  "recommended_action": "A specific, actionable remediation step an SRE can execute immediately",
+  "remediation_action": "restart_service" or null,
+  "requires_human_approval": true
 }}"""
 
     return prompt

@@ -26,3 +26,7 @@ class Incident(Base):
     # Remediation
     remediation_action = Column(String, nullable=True)
     requires_human_approval = Column(Boolean, default=False)
+    remediation_status = Column(String, default="NONE")
+    remediation_output = Column(String, nullable=True)
+    remediation_error = Column(String, nullable=True)
+    remediation_executed_at = Column(DateTime, nullable=True)

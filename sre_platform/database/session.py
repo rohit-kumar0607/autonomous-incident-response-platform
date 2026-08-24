@@ -1,5 +1,5 @@
 import os
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 from sre_platform.database.models import Base
 
@@ -23,11 +23,17 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 def init_db():
     """
-    Creates all tables in PostgreSQL if they don't already exist.
-    This reads the table schemas from our models.py (Base metadata).
-    Safe to call on every startup — it won't drop existing tables.
+    Verifies that Alembic migrations have created the incident schema.
+    Schema changes are intentionally performed by `alembic upgrade head`, never
+    by an application process calling create_all at startup.
     """
-    Base.metadata.create_all(bind=engine)
+    required_columns = {column.name for column in Base.metadata.tables["incidents"].columns}
+    existing_tables = set(inspect(engine).get_table_names())
+    if "incidents" not in existing_tables:
+        raise RuntimeError("Database schema is missing. Run `alembic upgrade head` before starting the platform.")
+    existing_columns = {column["name"] for column in inspect(engine).get_columns("incidents")}
+    if missing := required_columns - existing_columns:
+        raise RuntimeError(f"Database schema is outdated ({', '.join(sorted(missing))}). Run `alembic upgrade head`.")
 
 
 def get_db():

@@ -14,6 +14,7 @@ from sre_platform.database.session import get_db
 from sre_platform.database.models import Incident
 from sre_platform.ai_rca.prompt_builder import build_rca_prompt
 from sre_platform.ai_rca.llm_client import call_llm
+from sre_platform.remediation.service import is_supported_action
 
 logger = logging.getLogger("incident_engine.rca")
 
@@ -81,6 +82,10 @@ def analyze_incident(incident_id: int) -> bool:
         # ── STEP 5: Save the RCA result to PostgreSQL ────────────────────────
         incident.ai_root_cause = result.probable_root_cause
         incident.confidence_score = result.confidence_score
+        controlled_action = result.remediation_action if is_supported_action(result.remediation_action) else None
+        incident.remediation_action = controlled_action
+        incident.requires_human_approval = bool(controlled_action and result.requires_human_approval)
+        incident.remediation_status = "WAITING_FOR_APPROVAL" if incident.requires_human_approval else "NONE"
         # Store full LLM reasoning in the evidence JSON field
         # so the frontend can display it without a schema change
         existing_evidence = dict(incident.evidence)

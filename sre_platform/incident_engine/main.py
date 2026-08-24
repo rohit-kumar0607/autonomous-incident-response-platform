@@ -4,6 +4,7 @@ import logging
 import time
 from datetime import datetime
 from confluent_kafka import Consumer, KafkaError
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError, field_validator
 
 from sre_platform.database.session import init_db, get_db
 from sre_platform.database.models import Incident
@@ -35,6 +36,48 @@ KAFKA_CONFIG = {
 
 # The Kafka topic we listen on for incoming alert events
 ALERT_TOPIC = "platform.alerts"
+MONITORED_SERVICES = {"payment-service", "order-service", "inventory-service", "user-service"}
+
+
+class AlertEvent(BaseModel):
+    # Alert events are a public ingestion boundary: reject unknown fields and
+    # type coercion before a Redis lock or database work can happen.
+    model_config = ConfigDict(extra="forbid")
+
+    service_name: StrictStr
+    alert_name: StrictStr = Field(min_length=1, max_length=120)
+    severity: StrictStr
+    message: StrictStr = Field(min_length=1, max_length=2000)
+    timestamp: datetime
+
+    @field_validator("service_name")
+    @classmethod
+    def validate_service(cls, value: str) -> str:
+        if value not in MONITORED_SERVICES:
+            raise ValueError("service_name is not a monitored service")
+        return value
+
+    @field_validator("severity")
+    @classmethod
+    def validate_severity(cls, value: str) -> str:
+        if value not in {"SEV-1", "SEV-2", "SEV-3", "SEV-4"}:
+            raise ValueError("severity must be one of SEV-1 through SEV-4")
+        return value
+
+    @field_validator("timestamp", mode="before")
+    @classmethod
+    def validate_timestamp_format(cls, value: object) -> object:
+        if not isinstance(value, str):
+            raise ValueError("timestamp must be an ISO-8601 string")
+        return value
+
+
+def validate_alert(alert: dict) -> AlertEvent | None:
+    try:
+        return AlertEvent.model_validate(alert)
+    except ValidationError as exc:
+        logger.error("[Engine] Rejected malformed alert: %s", exc.errors(include_url=False))
+        return None
 
 
 def process_alert(alert: dict):
@@ -53,10 +96,13 @@ def process_alert(alert: dict):
         "timestamp":    "2026-08-20T10:00:00Z"
     }
     """
-    service_name = alert.get("service_name", "unknown")
-    alert_name = alert.get("alert_name", "UnknownAlert")
-    severity = alert.get("severity", "SEV-3")
-    message = alert.get("message", "No message provided")
+    validated_alert = validate_alert(alert)
+    if not validated_alert:
+        return
+    service_name = validated_alert.service_name
+    alert_name = validated_alert.alert_name
+    severity = validated_alert.severity
+    message = validated_alert.message
 
     logger.info(f"[Engine] Processing alert: {alert_name} for service: {service_name}")
 
@@ -133,7 +179,7 @@ def run():
     """
     logger.info("[Engine] Incident Engine starting...")
 
-    # Ensure all PostgreSQL tables exist before we start
+    # Verify migrations have prepared PostgreSQL before we start.
     init_db()
     logger.info("[Engine] Database initialized.")
 

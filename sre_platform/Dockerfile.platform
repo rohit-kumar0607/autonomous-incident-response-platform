@@ -2,6 +2,10 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# The remediation API uses only the fixed docker-compose command defined in the
+# allowlisted remediation service. No shell command is constructed from LLM input.
+RUN apt-get update && apt-get install -y --no-install-recommends docker-compose && rm -rf /var/lib/apt/lists/*
+
 # Install SRE platform dependencies
 COPY sre_platform/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
@@ -9,6 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy the SRE platform source code and shared library
 COPY sre_platform /app/sre_platform
 COPY shared /app/shared
+COPY infrastructure /app/infrastructure
+COPY migrations /app/migrations
+COPY alembic.ini /app/alembic.ini
 
 # Ensure /app is in PYTHONPATH so Python can find both `sre_platform` and `shared` modules
 ENV PYTHONPATH=/app

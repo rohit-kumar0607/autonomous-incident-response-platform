@@ -107,11 +107,21 @@ services:
       - POSTGRES_DB=sre_platform
     ports:
       - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sre_user -d sre_platform"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   redis:
     image: redis:7-alpine
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:latest
@@ -134,6 +144,11 @@ services:
     ports:
       - "9092:9092"
       - "29092:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --api-urls=localhost:9644"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   # ---------------------------------
   # SRE Platform Services
@@ -142,7 +157,7 @@ services:
     build:
       context: ..
       dockerfile: sre_platform/Dockerfile.platform
-    command: uvicorn sre_platform.api.main:app --host 0.0.0.0 --port 8080 --reload
+    command: sh -c "alembic upgrade head && uvicorn sre_platform.api.main:app --host 0.0.0.0 --port 8080"
     ports:
       - "8080:8080"
     environment:
@@ -150,15 +165,26 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - LLM_MODEL=${LLM_MODEL:-gemini-3.6-flash}
+      - PROMETHEUS_URL=http://prometheus:9090
+      - LOKI_URL=http://loki:3100
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   platform_engine:
     build:
       context: ..
       dockerfile: sre_platform/Dockerfile.platform
-    command: python -m sre_platform.incident_engine.main
+    command: sh -c "alembic upgrade head && python -m sre_platform.incident_engine.main"
     environment:
       - DATABASE_URL=postgresql://sre_user:sre_password@postgres:5432/sre_platform
       - REDIS_URL=redis://redis:6379/0
@@ -168,8 +194,11 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - LLM_MODEL=${LLM_MODEL:-gemini-3.6-flash}
     depends_on:
-      - postgres
-      - redis
-      - redpanda
-      - prometheus
-      - loki
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      platform_api:
+        condition: service_healthy

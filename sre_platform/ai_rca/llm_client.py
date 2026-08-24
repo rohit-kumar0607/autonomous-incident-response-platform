@@ -43,6 +43,12 @@ class RCAResult(BaseModel):
     recommended_action: str = Field(
         ..., description="Actionable remediation step"
     )
+    remediation_action: str | None = Field(
+        None, description="Allowlisted remediation identifier such as restart_service, or null"
+    )
+    requires_human_approval: bool = Field(
+        True, description="Whether a human must approve the remediation before execution"
+    )
 
 
 # ─────────────────────────────────────────────────────
