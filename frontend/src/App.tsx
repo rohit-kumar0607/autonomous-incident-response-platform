@@ -3,6 +3,8 @@ import { Shell } from "./components/layout/Shell";
 import { OverviewPage } from "./pages/OverviewPage";
 import { IncidentsPage } from "./pages/IncidentsPage";
 import { IncidentDetailPage } from "./pages/IncidentDetailPage";
+import { ServicesPage } from "./pages/ServicesPage";
+import { ServiceDetailPage } from "./pages/ServiceDetailPage";
 import { EmptyState } from "./components/ui/EmptyState";
 
 const router = createBrowserRouter([
@@ -24,7 +26,11 @@ const router = createBrowserRouter([
       },
       {
         path: "services",
-        element: <EmptyState title="Services" description="Services list coming soon." />,
+        element: <ServicesPage />,
+      },
+      {
+        path: "services/:service",
+        element: <ServiceDetailPage />,
       },
       {
         path: "observability",

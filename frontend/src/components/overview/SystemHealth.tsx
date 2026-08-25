@@ -1,60 +1,27 @@
+import { useEffect, useState } from "react";
 import { Box } from "lucide-react";
-import type { IncidentSummary } from "../../types/incident";
+import { getServiceMetrics } from "../../api/services";
+import type { MetricPoint, ServiceHealth } from "../../types/service";
+import { TelemetrySparkline } from "../services/TelemetrySparkline";
 
-export function SystemHealth({ incidents }: { incidents: IncidentSummary[] }) {
-  // Derive services from incidents
-  const allServices = ["payment-service", "inventory-service", "order-service", "user-service", "notification-service"];
-  
-  const activeIncidents = incidents.filter(i => i.status !== "RESOLVED" && i.status !== "ERROR");
-  const affectedServices = new Set(
-    activeIncidents.map(i => {
-      const m = i.title.match(/on (.*)/);
-      return m ? m[1] : "";
-    }).filter(Boolean)
-  );
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", width: "100%", padding: "var(--space-2) 0" }}>
-      {allServices.map((service, index) => {
-        const isAffected = affectedServices.has(service);
-        const isCritical = isAffected && activeIncidents.some(i => i.title.includes(service) && i.severity === "SEV-1");
-
-        let statusColor = "var(--success)";
-        let statusText = "Healthy";
-
-        if (isCritical) {
-          statusColor = "var(--critical)";
-          statusText = "Down";
-        } else if (isAffected) {
-          statusColor = "var(--high)";
-          statusText = "Degraded";
-        }
-
-        return (
-          <div key={service} style={{ 
-            display: "grid", 
-            gridTemplateColumns: "1fr 1fr 1fr", 
-            padding: "var(--space-3) var(--space-5)",
-            borderBottom: index < allServices.length - 1 ? "1px solid var(--border)" : "none",
-            alignItems: "center"
-          }}>
-            <div className="flex-row gap-3">
-              <Box size={14} className="text-muted" />
-              <span style={{ fontSize: "0.85rem", color: "var(--text-0)" }}>{service}</span>
-            </div>
-            
-            {/* Real sparklines go here later - showing empty state for now */}
-            <div className="text-muted" style={{ fontSize: "0.75rem", textAlign: "center" }}>
-              <span style={{ opacity: 0.3 }}>--</span>
-            </div>
-
-            <div className="flex-row gap-2" style={{ justifyContent: "flex-end" }}>
-              <div className="severity-dot" style={{ color: statusColor, width: 4, height: 4 }} />
-              <span style={{ color: statusColor, fontSize: "0.8rem", fontWeight: 500 }}>{statusText}</span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+export function SystemHealth({ services, loading, unavailable }: { services: ServiceHealth[]; loading: boolean; unavailable: boolean }) {
+  const [trends, setTrends] = useState<Record<string, MetricPoint[] | null>>({});
+  useEffect(() => {
+    if (!services.length) return;
+    let active = true;
+    const loadTrends = async () => {
+      const data = await Promise.all(services.map(async (service) => {
+        try { const metrics = await getServiceMetrics(service.service, "15m"); return [service.service, metrics.request_rate] as const; }
+        catch { return [service.service, null] as const; }
+      }));
+      if (active) setTrends(Object.fromEntries(data));
+    };
+    void loadTrends();
+    const interval = window.setInterval(() => void loadTrends(), 30_000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [services]);
+  if (loading) return <div className="telemetry-empty">Loading service telemetry…</div>;
+  if (unavailable) return <div className="telemetry-empty">Metrics temporarily unavailable.</div>;
+  if (!services.length) return <div className="telemetry-empty">No telemetry available.</div>;
+  return <div style={{ display: "flex", flexDirection: "column", width: "100%", padding: "var(--space-2) 0" }}>{services.map((service, index) => <div key={service.service} className="system-health-row" style={{ borderBottom: index < services.length - 1 ? "1px solid var(--border)" : "none" }}><div className="flex-row gap-2"><Box size={14} className="text-muted" /><span>{service.service}</span></div><TelemetrySparkline points={trends[service.service] ?? null} /><div className={`service-status service-status-${service.status.toLowerCase()}`}><i />{service.status}</div></div>)}</div>;
 }

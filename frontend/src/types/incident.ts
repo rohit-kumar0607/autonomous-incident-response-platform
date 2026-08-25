@@ -12,6 +12,13 @@ export type IncidentStatus =
   | "RESOLVED"
   | "ERROR";
 
+export type RemediationStatus =
+  | "NONE"
+  | "WAITING_FOR_APPROVAL"
+  | "REMEDIATION_RUNNING"
+  | "REMEDIATION_SUCCESS"
+  | "REMEDIATION_FAILED";
+
 export type IncidentSummary = {
   id: number;
   title: string;
@@ -25,8 +32,19 @@ export type IncidentSummary = {
 
 export type IncidentDetail = IncidentSummary & {
   evidence: IncidentEvidence | null;
+  remediation_action: string | null;
+  requires_human_approval: boolean;
+  remediation_status: RemediationStatus | string;
+  remediation_output: string | null;
+  remediation_error: string | null;
+  remediation_executed_at: string | null;
 };
 
 export type ResolveIncidentResponse = {
   message: string;
+};
+
+export type ApproveRemediationResponse = ResolveIncidentResponse & {
+  remediation_status: RemediationStatus | string;
+  success: boolean;
 };

@@ -23,8 +23,8 @@ export function Topbar() {
       </div>
       <div className="flex-row gap-4">
         <div className="flex-row gap-2">
-          <div className="severity-dot" style={{ color: "var(--success)" }} />
-          <span className="text-small" style={{ color: "var(--text-1)" }}>All Systems Operational</span>
+          <div className="severity-dot" style={{ color: "var(--info)" }} />
+          <span className="text-small" style={{ color: "var(--text-1)" }}>Telemetry via Prometheus</span>
         </div>
         <span className="text-small text-muted" style={{ paddingLeft: "var(--space-4)" }}>
           {time}

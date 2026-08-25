@@ -9,6 +9,8 @@ import { SystemHealth } from "../components/overview/SystemHealth";
 import { TrendChart } from "../components/overview/TrendChart";
 import { TopAffectedServices } from "../components/overview/TopAffectedServices";
 import { RecentAlerts } from "../components/overview/RecentAlerts";
+import { getServicesHealth } from "../api/services";
+import type { ServiceHealth } from "../types/service";
 
 /**
  * Extracts service name from an incident title.
@@ -26,6 +28,9 @@ function extractService(title: string): string {
 export function OverviewPage() {
   const [incidents, setIncidents] = useState<IncidentSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [services, setServices] = useState<ServiceHealth[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
+  const [servicesUnavailable, setServicesUnavailable] = useState(false);
 
   useEffect(() => {
     const fetchIncidents = async () => {
@@ -38,9 +43,17 @@ export function OverviewPage() {
         setLoading(false);
       }
     };
+    const fetchServices = async () => {
+      setServicesUnavailable(false);
+      try { setServices(await getServicesHealth()); }
+      catch { setServicesUnavailable(true); }
+      finally { setServicesLoading(false); }
+    };
     fetchIncidents();
+    fetchServices();
     const interval = setInterval(fetchIncidents, 10000);
-    return () => clearInterval(interval);
+    const servicesInterval = setInterval(fetchServices, 10000);
+    return () => { clearInterval(interval); clearInterval(servicesInterval); };
   }, []);
 
   // --- Derived metrics (all from real API data) ---
@@ -52,10 +65,6 @@ export function OverviewPage() {
   const criticalIncidents = activeIncidents.filter(i => i.severity === "SEV-1");
 
   const incidents24h = incidents.filter(i => new Date(i.created_at).getTime() >= twentyFourHoursAgo);
-
-  const affectedServices = new Set(
-    activeIncidents.map(i => extractService(i.title)).filter(s => s !== "unknown")
-  );
 
   // MTTR: only include resolved incidents that have a valid resolved_at timestamp
   const resolvedWithTimestamp = incidents.filter(
@@ -108,8 +117,8 @@ export function OverviewPage() {
           iconColor="#e3b341"
         />
         <StatTile 
-          label="Affected Services" 
-          value={affectedServices.size}
+          label="Monitored Services"
+          value={servicesLoading ? "—" : services.length}
           icon={<Server size={14} />} 
           iconBg="var(--success-bg)"
           iconColor="var(--success)"
@@ -149,7 +158,7 @@ export function OverviewPage() {
 
         <div className="surface" style={{ padding: 0 }}>
           <SectionHeader title="System Health" actionLabel="View all" actionTo="/services" />
-          <SystemHealth incidents={incidents} />
+          <SystemHealth services={services} loading={servicesLoading} unavailable={servicesUnavailable} />
         </div>
       </div>
 

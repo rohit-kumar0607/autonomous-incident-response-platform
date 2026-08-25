@@ -1,5 +1,5 @@
 import { apiRequest } from "./client";
-import type { IncidentDetail, IncidentSummary, ResolveIncidentResponse } from "../types/incident";
+import type { ApproveRemediationResponse, IncidentDetail, IncidentSummary, ResolveIncidentResponse } from "../types/incident";
 
 export function getIncidents(signal?: AbortSignal) {
   return apiRequest<IncidentSummary[]>("/incidents", { signal });
@@ -13,4 +13,8 @@ export function resolveIncident(incidentId: number) {
   return apiRequest<ResolveIncidentResponse>(`/incidents/${incidentId}/resolve`, {
     method: "POST",
   });
+}
+
+export function approveRemediation(incidentId: number) {
+  return apiRequest<ApproveRemediationResponse>(`/incidents/${incidentId}/approve-remediation`, { method: "POST" });
 }
